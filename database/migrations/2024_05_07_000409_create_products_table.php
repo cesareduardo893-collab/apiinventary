@@ -24,11 +24,13 @@ return new class extends Migration {
             $table->string('serie')->nullable();
             $table->string('observations', 50)->nullable();
             $table->string('location')->nullable();
+            $table->unsignedBigInteger('location_id')->nullable();
             $table->unsignedBigInteger('category_id');
             $table->unsignedBigInteger('supplier_id')->nullable();
             $table->foreign('category_id')->references('id')->on('categories');
             $table->foreign('supplier_id')->references('id')->on('suppliers')->onDelete('set null');
-            $table->timestamps(); // Esto creará automáticamente las columnas 'created_at' y 'updated_at'
+            $table->foreign('location_id')->references('id')->on('locations')->onDelete('set null');
+            $table->timestamps();
         });
     }
 

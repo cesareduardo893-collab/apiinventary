@@ -1,58 +1,104 @@
 <?php
+
 namespace App\Http\Controllers;
+
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Artisan;
-
+use Illuminate\Support\Facades\Response;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseController extends Controller
 {
-     public function exportDatabase()
+    public function exportDatabase()
     {
-        $dbHost = env('DB_HOST', 'localhost');
-        $dbName = env('DB_DATABASE', 'api');
-        $dbUser = env('DB_USERNAME', 'root');
-        $dbPass = env('DB_PASSWORD', '');
-    
-        $mysqldumpPath = 'C:\\xampp\\mysql\\bin\\mysqldump.exe';
-        $fileName = 'backup_' . date('Y-m-d_H-i-s') . '.sql';
-    
-        // Get the user's download directory
-        $user = getenv('USERPROFILE');
-        $directoryPath = $user . '\\Downloads\\';
-    
-        $filePath = $directoryPath . $fileName;
-    
-        // Create directory if it does not exist
-        if (!file_exists($directoryPath)) {
-            mkdir($directoryPath, 0777, true);
+        try {
+            $dbHost = env('DB_HOST', 'localhost');
+            $dbName = env('DB_DATABASE', 'api');
+            $dbUser = env('DB_USERNAME', 'root');
+            $dbPass = env('DB_PASSWORD', '');
+
+            // Usar mysqldump del sistema en lugar de ruta fija
+            $mysqldumpPath = $this->findMysqldumpPath();
+            
+            if (!$mysqldumpPath) {
+                return response()->json(['error' => 'No se pudo encontrar mysqldump en el sistema'], 500);
+            }
+
+            $fileName = 'backup_' . date('Y-m-d_H-i-s') . '.sql';
+            $tempPath = sys_get_temp_dir() . '/' . $fileName;
+
+            $command = sprintf(
+                '"%s" --user=%s --password=%s --host=%s %s --result-file="%s"',
+                $mysqldumpPath,
+                escapeshellarg($dbUser),
+                escapeshellarg($dbPass),
+                escapeshellarg($dbHost),
+                escapeshellarg($dbName),
+                $tempPath
+            );
+
+            $output = null;
+            $returnVar = null;
+            exec($command, $output, $returnVar);
+
+            if ($returnVar !== 0 || !file_exists($tempPath)) {
+                \Log::error('Backup failed', ['returnVar' => $returnVar, 'output' => $output]);
+                return response()->json(['error' => 'Error al crear el backup'], 500);
+            }
+
+            // Descargar el archivo
+            $headers = [
+                'Content-Type' => 'application/sql',
+                'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
+            ];
+
+            return Response::download($tempPath, $fileName, $headers)->deleteFileAfterSend(true);
+
+        } catch (\Exception $e) {
+            \Log::error('Export error: ' . $e->getMessage());
+            return response()->json(['error' => 'Error al exportar la base de datos: ' . $e->getMessage()], 500);
         }
-    
-        $command = sprintf(
-            '"%s" --user=%s --password=%s --host=%s %s > "%s"',
-            $mysqldumpPath,
-            escapeshellarg($dbUser),
-            escapeshellarg($dbPass),
-            escapeshellarg($dbHost),
-            escapeshellarg($dbName),
-            $filePath
-        );
-    
-        echo "Executing command: $command\n";
-    
-        $output = null;
-        $returnVar = null;
-        exec($command, $output, $returnVar);
-    
-        if ($returnVar !== 0) {
-            echo "Command failed with return code $returnVar\n";
-            echo implode("\n", $output);
+    }
+
+    private function findMysqldumpPath()
+    {
+        // Rutas comunes de mysqldump
+        $possiblePaths = [
+            'mysqldump', // En PATH
+            '/usr/bin/mysqldump', // Linux
+            '/usr/local/mysql/bin/mysqldump', // Mac
+            'C:\\xampp\\mysql\\bin\\mysqldump.exe', // XAMPP Windows
+            'C:\\wamp64\\bin\\mysql\\mysql8.0.31\\bin\\mysqldump.exe', // WAMP
+            'C:\\Program Files\\MySQL\\MySQL Server 8.0\\bin\\mysqldump.exe', // MySQL Windows
+            'C:\\Program Files\\MySQL\\MySQL Server 5.7\\bin\\mysqldump.exe', // MySQL Windows
+        ];
+
+        foreach ($possiblePaths as $path) {
+            if ($this->isExecutable($path)) {
+                return $path;
+            }
+        }
+
+        return null;
+    }
+
+    private function isExecutable($path)
+    {
+        if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
+            // Windows
+            $command = "where \"$path\" 2>nul";
         } else {
-            echo "Backup created successfully at $filePath\n";
+            // Linux/Mac
+            $command = "which \"$path\" 2>/dev/null";
         }
-    }    
+
+        exec($command, $output, $returnVar);
+        return $returnVar === 0;
+    }
+
     public function importDatabase(Request $request)
     {
         try {
@@ -65,8 +111,12 @@ class DatabaseController extends Controller
             $dbUser = env('DB_USERNAME', 'root');
             $dbPass = env('DB_PASSWORD', '');
 
-            $mysqlPath = 'C:\\xampp\\mysql\\bin\\mysql.exe';
+            $mysqlPath = $this->findMysqlPath();
             
+            if (!$mysqlPath) {
+                return response()->json(['error' => 'No se pudo encontrar mysql en el sistema'], 500);
+            }
+
             $sqlFile = $request->file('sql_file');
             $tempPath = $sqlFile->getRealPath();
 
@@ -89,7 +139,6 @@ class DatabaseController extends Controller
                 return response()->json(['error' => 'Error al importar la base de datos'], 500);
             }
 
-            // Solo retornar éxito - el frontend manejará el logout
             return response()->json([
                 'message' => 'Base de datos importada exitosamente. La sesión se cerrará automáticamente.',
                 'logout_required' => true
@@ -97,60 +146,142 @@ class DatabaseController extends Controller
 
         } catch (\Exception $e) {
             \Log::error('Import error: ' . $e->getMessage());
-            return response()->json(['error' => 'Error al importar la base de datos'], 500);
+            return response()->json(['error' => 'Error al importar la base de datos: ' . $e->getMessage()], 500);
         }
     }
 
-     public function resetDatabase(Request $request)
+    private function findMysqlPath()
+    {
+        // Rutas comunes de mysql
+        $possiblePaths = [
+            'mysql', // En PATH
+            '/usr/bin/mysql', // Linux
+            '/usr/local/mysql/bin/mysql', // Mac
+            'C:\\xampp\\mysql\\bin\\mysql.exe', // XAMPP Windows
+            'C:\\wamp64\\bin\\mysql\\mysql8.0.31\\bin\\mysql.exe', // WAMP
+            'C:\\Program Files\\MySQL\\MySQL Server 8.0\\bin\\mysql.exe', // MySQL Windows
+            'C:\\Program Files\\MySQL\\MySQL Server 5.7\\bin\\mysql.exe', // MySQL Windows
+        ];
+
+        foreach ($possiblePaths as $path) {
+            if ($this->isExecutable($path)) {
+                return $path;
+            }
+        }
+
+        return null;
+    }
+
+    public function resetDatabase(Request $request)
     {
         try {
-            DB::statement('SET FOREIGN_KEY_CHECKS = 0');
+            \Log::info('Iniciando reset de base de datos...');
 
+            // Obtener todas las tablas
             $tables = DB::select('SHOW TABLES');
+            
+            // Desactivar claves foráneas
+            DB::statement('SET FOREIGN_KEY_CHECKS=0');
+
             foreach ($tables as $table) {
-                $tableName = reset($table);
+                // Manejar diferentes formas en que se devuelven los nombres de tabla
+                $tableArray = (array)$table;
+                $tableName = reset($tableArray);
+                
+                // Excluir migrations
                 if ($tableName !== 'migrations') {
                     DB::table($tableName)->truncate();
+                    \Log::info("Tabla truncada: {$tableName}");
                 }
             }
 
-            DB::statement('SET FOREIGN_KEY_CHECKS = 1');
+            // Reactivar claves foráneas
+            DB::statement('SET FOREIGN_KEY_CHECKS=1');
 
-            // Verificar y ejecutar el seeder
-            $seederClass = 'UserSeed';
+            \Log::info('Todas las tablas truncadas, creando usuario admin...');
 
-            // Intentar diferentes namespaces posibles para el seeder
-            $possibleNamespaces = [
-                "Database\\Seeders\\{$seederClass}",
-                "App\\Database\\Seeders\\{$seederClass}",
-                $seederClass // Por si está en el namespace global
-            ];
+            // Crear usuario admin directamente en el controlador
+            $this->createAdminUser();
 
-            $seederFound = false;
-            $seederMessage = '';
-
-            foreach ($possibleNamespaces as $namespace) {
-                if (class_exists($namespace)) {
-                    Artisan::call('db:seed', ['--class' => $namespace]);
-                    $seederMessage = ' y usuarios cargados';
-                    $seederFound = true;
-                    break;
-                }
-            }
-
-            if (!$seederFound) {
-                \Log::warning("Seeder {$seederClass} no encontrado en ningún namespace");
-                $seederMessage = ' (pero no se pudo cargar el seeder de usuarios)';
-            }
+            \Log::info('Reset de base de datos completado exitosamente');
 
             return response()->json([
-                'message' => 'Base de datos restablecida exitosamente' . $seederMessage . '. La sesión se cerrará automáticamente.',
+                'message' => 'Base de datos restablecida exitosamente. Usuario admin creado: admin@gmail.com / admin123',
                 'logout_required' => true
             ]);
 
         } catch (\Exception $e) {
-            \Log::error('Reset error: ' . $e->getMessage());
-            return response()->json(['error' => 'Error al restablecer la base de datos: ' . $e->getMessage()], 500);
+            \Log::error('Reset database error: ' . $e->getMessage());
+            \Log::error('File: ' . $e->getFile());
+            \Log::error('Line: ' . $e->getLine());
+            \Log::error('Trace: ' . $e->getTraceAsString());
+            
+            return response()->json([
+                'error' => 'Error al restablecer la base de datos: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    private function createAdminUser()
+    {
+        try {
+            $adminPassword = 'admin123';
+            
+            // Verificar si el usuario ya existe
+            $existingUser = DB::table('users')->where('email', 'admin@gmail.com')->first();
+            
+            if ($existingUser) {
+                \Log::info('Usuario admin ya existe, actualizando contraseña...');
+                // Actualizar contraseña
+                DB::table('users')
+                    ->where('email', 'admin@gmail.com')
+                    ->update([
+                        'password' => Hash::make($adminPassword),
+                        'updated_at' => now()
+                    ]);
+            } else {
+                \Log::info('Creando nuevo usuario admin...');
+                // Crear nuevo usuario
+                DB::table('users')->insert([
+                    'name' => 'Admin',
+                    'email' => 'admin@gmail.com',
+                    'email_verified_at' => now(),
+                    'password' => Hash::make($adminPassword), 
+                    'role' => 0,
+                    'remember_token' => null,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+            
+            \Log::info("✅ Usuario admin creado/actualizado: admin@gmail.com / {$adminPassword}");
+            
+        } catch (\Exception $e) {
+            \Log::error('Error creando usuario admin: ' . $e->getMessage());
+            throw new \Exception('No se pudo crear el usuario admin: ' . $e->getMessage());
+        }
+    }
+
+    // Mantener el método runSeeders por si acaso, pero no se usará
+    private function runSeeders()
+    {
+        try {
+            \Log::info('Intentando ejecutar seeders...');
+            
+            // Primero intentar crear el usuario directamente
+            $this->createAdminUser();
+            
+            // Luego intentar ejecutar otros seeders si existen
+            try {
+                Artisan::call('db:seed', ['--force' => true]);
+                \Log::info('DatabaseSeeder ejecutado correctamente');
+            } catch (\Exception $e) {
+                \Log::warning('No se pudo ejecutar DatabaseSeeder: ' . $e->getMessage());
+            }
+            
+        } catch (\Exception $e) {
+            \Log::error('Error en runSeeders: ' . $e->getMessage());
+            // No lanzar excepción aquí, ya que el usuario admin ya fue creado
         }
     }
 }

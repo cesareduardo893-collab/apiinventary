@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\Hash;
 use App\Models\User;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Auth;
-use App\Exceptions\CustomMethodNotAllowedHttpException;
 
 class AuthController extends Controller {
     public function register(Request $request) {
@@ -45,7 +44,7 @@ class AuthController extends Controller {
         ]);
     
         // Generación del token
-        $token = $user->createToken('PersonalAccess')->plainTextToken;
+        $token = $user->createToken('auth-token')->plainTextToken;
     
         return response()->json([
             'message' => 'Usuario registrado con éxito',
@@ -88,10 +87,6 @@ class AuthController extends Controller {
     }
 
     public function login(Request $request) {
-        if (!$request->isMethod('post')) {
-            throw new CustomMethodNotAllowedHttpException();
-        }
-
         $validateData = Validator::make($request->all(), [
             'email' => 'required|email',
             'password' => 'required'
@@ -110,8 +105,14 @@ class AuthController extends Controller {
             return response()->json(['message' => 'Credenciales incorrectas'], 401);
         }
 
+        // Eliminar tokens existentes del usuario
+        $user->tokens()->delete();
+        
+        // Crear nuevo token
+        $token = $user->createToken('auth-token')->plainTextToken;
+
         return response()->json([
-            'token' => $user->createToken('AuthToken')->plainTextToken,
+            'token' => $token,
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
@@ -122,7 +123,9 @@ class AuthController extends Controller {
     }
 
     public function logout(Request $request) {
-        $request->user()->tokens()->delete();
+        // Revocar el token actual del usuario
+        $request->user()->currentAccessToken()->delete();
+        
         return response()->json(['message' => 'Sesión terminada']);
     }
 

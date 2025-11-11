@@ -15,11 +15,25 @@ return new class extends Migration
     {
         Schema::create('suppliers', function (Blueprint $table) {
             $table->id();
-            $table->decimal('price');
-            $table->string('company', 100);
-            $table->string('phone', 100);
-            $table->string('email', 100)->nullable();
-            $table->string('address', 100)->nullable();
+            $table->string('codigo_proveedor')->unique();
+            $table->string('nombre_razon_social');
+            $table->string('rfc_identificacion_fiscal')->unique();
+            $table->string('tipo_proveedor');
+            $table->string('telefono_principal');
+            $table->string('correo_electronico')->unique();
+            $table->string('persona_contacto');
+            $table->string('telefono_secundario')->nullable();
+            $table->string('correo_secundario')->nullable();
+            $table->text('informacion_comercial')->nullable();
+            $table->string('horarios_atencion');
+            $table->string('cuenta_bancaria');
+            $table->string('metodos_pago');
+            $table->integer('plazos_credito');
+            $table->text('direccion');
+            $table->string('archivo_adjunto_csf')->nullable();
+            $table->string('opinion_cumplimiento')->nullable();
+            $table->date('fecha_vigencia_csf')->nullable();
+            $table->date('fecha_vigencia_opinion')->nullable();
             $table->timestamps();
         });
     }

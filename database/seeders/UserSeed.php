@@ -8,19 +8,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class UserSeed extends Seeder {
-    /**
-     * Run the database seeds.
-     *
-     * @return void
-     */
     public function run() {
-        $adminPassword = env('ADMIN_PASSWORD', 'default_password');
-
+        // Usa un valor por defecto directamente
+        $adminPassword = 'admin123'; // Cambia por la contraseña que quieras
+        
         DB::table('users')->insert([
             [
                 'name' => 'Admin',
-                'email' => 'Admin@gmail.com',
-                'email_verified_at' => null,
+                'email' => 'admin@gmail.com',
+                'email_verified_at' => now(),
                 'password' => Hash::make($adminPassword), 
                 'role' => 0,
                 'remember_token' => null,
@@ -28,5 +24,7 @@ class UserSeed extends Seeder {
                 'updated_at' => now(),
             ],
         ]);
+        
+        echo "Usuario creado: admin@gmail.com / {$adminPassword}\n";
     }
 }

@@ -1,0 +1,35 @@
+<IfModule mod_php.c>
+    # Para PHP 8.3
+    AddHandler application/x-httpd-php83 .php
+</IfModule>
+
+<IfModule mod_suphp.c>
+    suPHP_ConfigPath /usr/lib/cgi-bin/php8.3
+</IfModule>
+
+<FilesMatch "\.php$">
+    SetHandler application/x-httpd-php83
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    <IfModule mod_negotiation.c>
+        Options -MultiViews -Indexes
+    </IfModule>
+
+    RewriteEngine On
+
+    # Handle Authorization Header
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Redirect Trailing Slashes If Not A Folder...
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_URI} (.+)/$
+    RewriteRule ^ %1 [L,R=301]
+
+    # Send Requests To Front Controller...
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [L]
+</IfModule>
+

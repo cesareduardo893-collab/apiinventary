@@ -12,7 +12,7 @@ use App\Http\Controllers\OutputController;
 use App\Http\Controllers\LoanController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DatabaseController;
-
+use App\Http\Controllers\LocationController;
 
 /*
 |--------------------------------------------------------------------------
@@ -28,7 +28,6 @@ use App\Http\Controllers\DatabaseController;
 // Route::post('register', [AuthController::class, 'register']);
 Route::post('login', [AuthController::class, 'login']);
 
-
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('logout', [AuthController::class, 'logout']);
     Route::post('register', [AuthController::class, 'register']);
@@ -39,7 +38,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/users/{id}', [AuthController::class, 'show']);
     Route::put('/users/{id}', [AuthController::class, 'update']);
     Route::delete('/users/{id}', [AuthController::class, 'destroy']);
-
 
     // Rutas de productos
     Route::get('/products', [ProductController::class, 'index']);
@@ -69,6 +67,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/projects/{id}', [ProjectController::class, 'destroy']);
     Route::get('/searchProject', [ProjectController::class, 'SearchProject']);
 
+    Route::get('/getCategoryProducts', [ProductController::class, 'getCategoryProducts']);
+    Route::get('/getprojects', [ProductController::class, 'getprojects']);
+  
     // Rutas de categorías
     Route::get('/categories', [CategoryController::class, 'index']);
     Route::post('/categories', [CategoryController::class, 'store']);
@@ -77,6 +78,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/categories/{id}', [CategoryController::class, 'destroy']);
     Route::get('/searchCategory', [CategoryController::class, 'SearchCategory']);
 
+    // Rutas de ubicaciones - CORREGIDAS
+    Route::get('/locations', [LocationController::class, 'index']);
+    Route::post('/locations', [LocationController::class, 'store']);
+    Route::get('/locations/{id}', [LocationController::class, 'show']);
+    Route::put('/locations/{id}', [LocationController::class, 'update']);
+    Route::delete('/locations/{id}', [LocationController::class, 'destroy']);
+    Route::get('/locations/search', [LocationController::class, 'search']); // Cambiado de SearchLocation a search
+    Route::get('/locations/count', [LocationController::class, 'count']); // Cambiado de getCount a count
+  
     // Rutas de entradas
     Route::post('/entrances', [EntranceController::class, 'store']);
     Route::get('/entrances', [EntranceController::class, 'index']);
@@ -90,7 +100,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/GetEntrancesCountMonthNumber', [EntranceController::class, 'GetEntrancesCountMonthNumber']);
     Route::post('/PostBetween', [EntranceController::class, 'PostBetween']);
 
-
     // Rutas de salidas
     Route::post('/outputs', [OutputController::class, 'store']);
     Route::get('/outputs', [OutputController::class, 'index']);
@@ -103,7 +112,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/GetCountMonthOutput', [OutputController::class, 'GetCountMonthOutput']);
     Route::get('/GetOutputsCountMonthNumber', [OutputController::class, 'GetOutputsCountMonthNumber']);
     Route::post('/PostBetweenOutput', [OutputController::class, 'PostBetweenOutput']);
-
 
     // Rutas de préstamos
     Route::post('/loans', [LoanController::class, 'store']);
@@ -123,13 +131,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/GetLoanCountMonthNumber', [LoanController::class, 'GetLoanCountMonthNumber']);
     Route::post('/PostBetweenLoan', [LoanController::class, 'PostBetweenLoan']);
 
-
     // Rutas de respaldos agregados 
-Route::get('/export-database', [DatabaseController::class, 'exportDatabase']);
-Route::post('/import-database', [DatabaseController::class, 'importDatabase']);
-Route::post('/reset-database', [DatabaseController::class, 'resetDatabase']);
-
-//Route::get('/download-backup/{fileName}', [DatabaseController::class, 'downloadBackup']);//
-
-
+    Route::get('/export-database', [DatabaseController::class, 'exportDatabase']);
+    Route::post('/import-database', [DatabaseController::class, 'importDatabase']);
+    Route::post('/reset-database', [DatabaseController::class, 'resetDatabase']);
+    // Route::get('/download-backup/{fileName}', [DatabaseController::class, 'downloadBackup']);
 });

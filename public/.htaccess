@@ -1,33 +1,23 @@
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
-        Options -MultiViews -Indexes
+        Options -MultiViews
     </IfModule>
 
     RewriteEngine On
+    RewriteBase /
 
-    # Handle Authorization Header - FIX PARA CGI
+    # Permitir headers de autorización
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
-    # Pasar headers importantes para CGI
-    RewriteCond %{HTTP:Content-Type} .
-    RewriteRule .* - [E=CONTENT_TYPE:%{HTTP:Content-Type}]
-    
-    RewriteCond %{HTTP:Content-Length} .
-    RewriteRule .* - [E=CONTENT_LENGTH:%{HTTP:Content-Length}]
-
-    # Redirect Trailing Slashes If Not A Folder...
+    # Redirigir URLs con slash final
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_URI} (.+)/$
-    RewriteRule ^ %1 [L,R=301]
+    RewriteRule ^ %1 [R=301,L]
 
-    # Send Requests To Front Controller...
+    # Manejo del Front Controller
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
 
-# Configuraciones adicionales para CGI
-SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
-SetEnvIf Content-Type "(.*)" HTTP_CONTENT_TYPE=$1
-SetEnvIf Content-Length "(.*)" HTTP_CONTENT_LENGTH=$1
